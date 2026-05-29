@@ -1,0 +1,90 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - follow_redirects: true
+      scheme: http
+      timeout: 10s
+      api_version: v2
+      static_configs:
+        - targets:
+            - localhost:9093
+
+rule_files:
+  - /etc/prometheus/alerts/alert.rules
+
+scrape_configs:
+  # Prometheus scraping itself.
+  - job_name: prometheus
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - localhost:9090
+        labels:
+          instance: monitoring
+
+  # --- Example: scrape a host's node_exporter (system metrics) ---
+  # Duplicate this block per server. Replace the IP/hostname with your own.
+  - job_name: example_server_metrics
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - 10.0.0.1:9100          # node_exporter on the target host
+        labels:
+          instance: example_node
+
+  # --- Example: scrape a blockchain node's own metrics endpoint ---
+  # Many node clients expose Prometheus metrics on a dedicated port.
+  - job_name: example_node
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - 10.0.0.1:26660         # node metrics port (varies by client)
+        labels:
+          instance: example_node
+
+  # --- Example: federate metrics from another Prometheus ---
+  - job_name: federate
+    scrape_interval: 30s
+    metrics_path: /federate
+    honor_labels: true
+    params:
+      'match[]':
+        - '{__name__=~".+"}'        # fetch all metrics
+        # - 'up'                    # (optional) fetch only the "up" metric
+        # - '{job="your_job"}'      # (optional) match a specific job
+    static_configs:
+      - targets:
+          - 10.0.0.2:7701
+
+  # --- Blackbox: probe external HTTPS endpoints for availability/TLS ---
+  - job_name: blackbox_https_check
+    metrics_path: /probe
+    scrape_interval: 30s
+    scrape_timeout: 30s
+    params:
+      module: [https_2xx]          # default module (see blackbox/blackbox.yml)
+    static_configs:
+      - targets:
+          - https://example.com
+          - https://api.example.com
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+
+      # Use a different blackbox module for specific targets, e.g. sites
+      # behind Cloudflare / Next.js that need a browser-like User-Agent.
+      - source_labels: [__address__]
+        regex: ^https://api\.example\.com$
+        target_label: __param_module
+        replacement: https_nextjs_cloudflare
+
+      - source_labels: [__param_target]
+        target_label: instance
+      - source_labels: [__param_target]
+        target_label: target
+      - target_label: __address__
+        replacement: localhost:9115   # the blackbox exporter

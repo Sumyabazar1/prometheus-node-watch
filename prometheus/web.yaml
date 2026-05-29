@@ -1,0 +1,10 @@
+# Basic-auth credentials required to scrape/connect to Prometheus.
+# Passwords are bcrypt-hashed. See:
+# https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md#about-bcrypt
+#
+# Generate a hash with:
+#   htpasswd -nBC 12 "" | tr -d ':\n'
+# or:
+#   python3 -c "import bcrypt; print(bcrypt.hashpw(b'YOUR_PASSWORD', bcrypt.gensalt(12)).decode())"
+basic_auth_users:
+  admin: <YOUR_BCRYPT_PASSWORD_HASH>

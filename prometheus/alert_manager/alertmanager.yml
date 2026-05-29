@@ -1,0 +1,19 @@
+global:
+  resolve_timeout: 1m
+
+templates:
+- './*'
+
+route:
+  group_by: ['alertname', 'job']
+  group_wait: 0s
+  group_interval: 1m
+  repeat_interval: 60m
+  receiver: node-monitoring
+
+receivers:
+- name: 'node-monitoring'
+  telegram_configs:
+    - bot_token: '<YOUR_TELEGRAM_BOT_TOKEN>'   # create a bot via @BotFather
+      api_url: 'https://api.telegram.org'
+      chat_id: <YOUR_TELEGRAM_CHAT_ID>

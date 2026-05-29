@@ -1,0 +1,39 @@
+modules:
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      method: GET
+      valid_status_codes: [200,201,202,203,204,205,206,207,208,226]
+      preferred_ip_protocol: "ip4"
+
+  https_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      valid_http_versions: ["HTTP/1.1", "HTTP/2"]
+      valid_status_codes: [200,201,202,203,204,205,206,207,208,226]
+      method: GET
+      headers:
+        User-Agent: "Mozilla/5.0 (compatible; BlackboxExporter/1.0; +https://github.com/prometheus/blackbox_exporter)"
+      preferred_ip_protocol: "ip4"
+      tls_config:
+        insecure_skip_verify: true
+
+  https_nextjs_cloudflare:
+    prober: http
+    timeout: 30s
+    http:
+      method: GET
+      headers:
+        User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8"
+        Accept-Language: "en-US,en;q=0.5"
+        Upgrade-Insecure-Requests: "1"
+        Cache-Control: "no-cache"
+      valid_status_codes: [200,301,302,308]
+      follow_redirects: true
+      preferred_ip_protocol: "ip4"
+      fail_if_ssl: false
+      tls_config:
+        insecure_skip_verify: false

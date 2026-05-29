@@ -1,0 +1,17 @@
+{{ define "__subject" }}{{ .Status | toUpper }}: {{ .CommonLabels.alertname }}{{ if eq .Status "firing" }} for {{ .Alerts.Firing | len }}{{ end }}{{ end }}
+
+{{ define "__text_alert_list" }}
+{{ range . }}
+{{ if eq .Status "firing" }}🔥 <b>{{ .Labels.alertname }}</b> 🔥
+{{ else }}✅ <b>{{ .Labels.alertname }}</b> ✅{{ end }}
+<b>Labels:</b>{{ range $key, $value := .Labels }}{{ if ne $key "alertname" }}
+    {{ $key }}: {{ $value }}{{ end }}{{ end }}
+<b>Annotations:</b>{{ range $key, $value := .Annotations }}
+    {{ $key }}: {{ $value }}{{ end }}
+{{ end }}
+{{ end }}
+
+{{ define "telegram.default" }}
+{{ template "__subject" . }}
+{{ template "__text_alert_list" .Alerts }}
+{{ end }}

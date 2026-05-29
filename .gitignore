@@ -1,0 +1,18 @@
+# Secrets / local environment
+.env
+*.env
+!.env.example
+
+# Runtime data (Prometheus TSDB, Grafana DB, etc.)
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Local Claude Code settings
+.claude/
+
+# OS / editor cruft
+.DS_Store
+*.swp
+*~

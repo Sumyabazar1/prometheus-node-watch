@@ -1,0 +1,463 @@
+groups:
+  - name: Central Monitoring 
+    rules:
+    - alert: InstanceDown
+      # Condition for alerting
+      expr: up == 0
+      for: 5m
+      # Annotation - additional informational labels to store more information
+      annotations:
+        title: 'Instance {{ $labels.instance }} down'
+        description: '{{ $labels.job }} on {{ $labels.instance }} has been down for more than 5 minutes'
+      # Labels - additional labels to be attached to the alert
+      labels:
+        severity: 'critical'
+
+    - alert: NodeFilesystemReadonly
+      expr: node_filesystem_readonly{fstype!~"rootfs|nfs4"} > 0
+      for: 5m
+      labels:
+        severity: critical
+        service: node_exporter
+      annotations:
+        description: 'Filesystem "{{ $labels.mountpoint }}" on "{{ $labels.instance }}" is read-only.'
+
+    - alert: NodeDiskFull48H
+      expr: predict_linear(node_filesystem_free_bytes{fstype!~"rootfs|nfs4|tmpfs"}[4h], 48 * 3600) < 0
+      for: 5m
+      labels:
+        severity: major
+        service: node_exporter
+      annotations:
+        description: 'Filesystem "{{ $labels.mountpoint }}" on "{{ $labels.instance }}" will be out of diskspace within 48 hours.'
+
+    - alert: NodeDiskFull1H
+      expr: predict_linear(node_filesystem_free_bytes{fstype!~"rootfs|nfs4|tmpfs"}[4h], 3600) < 0
+      for: 5m
+      labels:
+        severity: critical
+        service: node_exporter
+      annotations:
+        description: 'Filesystem "{{ $labels.mountpoint }}" on "{{ $labels.instance }}" will be out of diskspace within 1 hour.'
+
+    - alert: NodeDiskFull
+      expr: node_filesystem_avail_bytes/node_filesystem_size_bytes < 0.01
+      for: 5m
+      labels:
+        severity: critical
+        service: node_exporter
+      annotations:
+        description: 'Filesystem "{{ $labels.mountpoint }}" on "{{ $labels.instance }}" is out of diskspace (< 1% free).'
+
+    - alert: NodeInodeFull48H
+      expr: predict_linear(node_filesystem_files_free{fstype!~"rootfs|nfs4|tmpfs"}[4h], 48 * 3600) < 0
+      for: 5m
+      labels:
+        severity: major
+        service: node_exporter
+      annotations:
+        description: 'Filesystem "{{ $labels.mountpoint }}" on "{{ $labels.instance }}" will be out of inode numbers within 48 hours.'
+
+    - alert: NodeInodeFull1H
+      expr: predict_linear(node_filesystem_files_free{fstype!~"rootfs|nfs4|tmpfs"}[4h], 3600) < 0
+      for: 5m
+      labels:
+        severity: critical
+        service: node_exporter
+      annotations:
+        description: 'Filesystem "{{ $labels.mountpoint }}" on "{{ $labels.instance }}" will be out of inode numbers within 1 hour.'
+
+    - alert: NodeInodeFull
+      expr: node_filesystem_files_free/node_filesystem_files < 0.01
+      for: 5m
+      labels:
+        severity: critical
+        service: node_exporter
+      annotations:
+        description: 'Filesystem "{{ $labels.mountpoint }}" on "{{ $labels.instance }}" out of inodes (< 1% free).'
+
+    - alert: NodeOutOfMemory
+      expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100 < 10
+      for: 2m
+      labels:
+        severity: major
+        service: node_exporter
+      annotations:
+        description: 'Node memory is filling up < 10% left\n  VALUE = {{ $value }}\n LABELS: {{ $labels.instance }}'
+
+    - alert: NodeHighCPULoad
+      expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 85
+      for: 0m
+      labels:
+        severity: major
+        service: node_exporter
+      annotations:
+        description: 'CPU load is > 85%\n  VALUE = {{ $value }}\n LABELS: {{ $labels.instance }}'
+
+    - alert: NodeBlockSyncing
+      expr: cometbft_consensus_block_syncing == 1
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Node is Block Syncing"
+        description: "The node (chain_id={{ $labels.chain_id }}) is in block syncing mode for more than 5 minutes. It may be lagging behind the network."
+
+    - alert: NodeTextfileCollectorDown
+      expr: time() - node_textfile_mtime_seconds{} > 3000
+      for: 5m
+      labels:
+        severity: major
+        service: node_exporter
+      annotations:
+        description: 'Node-exporter textfile collector for file "{{ $labels.file }}" on "{{ $labels.instance }}" has been down for 5 minutes.'
+
+    - alert: NodeTextfileScrapingError
+      expr: node_textfile_scrape_error != 0
+      for: 5m
+      labels:
+        severity: major
+        service: node_exporter
+      annotations:
+        description: 'Node-exporter textfile collector scraping error on "{{ $labels.instance }}".'
+  - name: Umee_Node_Health
+    rules:
+    # # Alert if the last signed height is stale for a validator
+    # - alert: ValidatorStaleLastSignedHeight
+    #   expr: (max_over_time(cometbft_consensus_validator_last_signed_height{chain_id="umee-1",validator_address="<YOUR_VALIDATOR_ADDRESS>"}[5m]) - cometbft_consensus_validator_last_signed_height{chain_id="umee-1",validator_address="<YOUR_VALIDATOR_ADDRESS>"}) > 100
+    #   for: 5m
+    #   labels:
+    #     severity: warning
+    #   annotations:
+    #     summary: "Validator's last signed height is stale"
+    #     description: "Validator {{ $labels.validator_address }} has a stale last signed height. No new blocks signed in the last 5 minutes."
+
+    #   # Alert if the validator has missed blocks beyond a reasonable threshold
+    # - alert: ValidatorMissedBlocks
+    #   expr: rate(cometbft_consensus_validator_missed_blocks{chain_id="umee-1",validator_address="<YOUR_VALIDATOR_ADDRESS>"}[15m]) * 900 > 15
+    #   for: 5m
+    #   labels:
+    #     severity: critical
+    #   annotations:
+    #     summary: "Validator has missed too many blocks"
+    #     description: "Validator {{ $labels.validator_address }} has missed {{ $value }} blocks, exceeding the acceptable limit."
+    #  # Alert if the number of missed blocks shows a sudden increase
+    # - alert: ValidatorMissedBlocksIncrease
+    #   expr: rate(cometbft_consensus_validator_missed_blocks{chain_id="umee-1",validator_address="<YOUR_VALIDATOR_ADDRESS>"}[5m]) > 5
+    #   for: 5m
+    #   labels:
+    #     severity: warning
+    #   annotations:
+    #     summary: "Validator missed blocks are increasing rapidly"
+    #     description: "Validator {{ $labels.validator_address }} missed blocks are increasing at a rate of {{ $value }}/5 minutes."
+    - alert: LowP2PPeers
+      expr: cometbft_p2p_peers < 5
+      for: 0m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Umee Node Low CometBFT P2P Peers"
+        description: "The number of CometBFT P2P peers is below 5 (current: {{ $value }}). Check node connectivity!"
+    - alert: CometBFTHeightStuck
+      expr: |
+        (max_over_time(cometbft_consensus_height{chain_id="umee-1"}[5m]) - min_over_time(cometbft_consensus_height{chain_id="umee-1"}[5m])) == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Block Height Stuck"
+        description: "The block height for chain_id='umee-1' has not increased for more than 5 minutes. Current height: {{ $value }}."
+  - name: Cosmos_Tendermint_Node_Health
+    rules:
+    - alert: MissingBlocksTendermint
+      expr: delta(tendermint_consensus_validator_missed_blocks{skip_missing_blocks_alert!="true"}[5m]) > 20
+      for: 5m
+      labels:
+        severity: major
+      annotations:
+        description: "Validator missing blocks ({{ $value }} in last 10 minutes)"
+
+    - alert: MissingBlocksCosmos
+      expr: delta(cosmos_validator_missed_blocks{skip_missing_blocks_alert!="true"}[5m]) > 20
+      for: 5m
+      labels:
+        severity: major
+      annotations:
+        description: 'Validator `{{ $labels.moniker }}` is missing `{{ $value }}` blocks!'
+
+        
+  - name: Near_Node_Health
+    rules:
+    - alert: NearNodeSyncingIssues
+      expr: near_sync_status > 2
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Syncing Issues on NEAR Node"
+        description: "The NEAR node is not in sync with the network."
+
+    - alert: NearChunksGapTooLarge
+      expr: near_validators_chunks_expected{account_id="your-pool.poolv1.near"} - near_validators_chunks_produced{account_id="your-pool.poolv1.near"} > 5
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "NEAR Validator Chunks Gap Too Large ({{ $labels.account_id }})"
+        description: "The gap between expected and produced chunks for {{ $labels.account_id }} is larger than 5. Current gap: {{ $value }}."
+        
+  - name: SSV_Node_Health
+    rules:
+    - alert: SSVNodeDown
+      expr: up{job="ssv_node_status"} == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "SSV Node down on instance {{ $labels.instance }}"
+        description: "SSV Node is not responding for more than 5 minutes.\n  LABELS = {{ $labels }}"
+
+    - alert: SSVBeaconDown
+      expr: up{job="ssv_beacon_status"} == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "SSV Beacon down on instance {{ $labels.instance }}"
+        description: "SSV Beacon is not responding for more than 5 minutes.\n  LABELS = {{ $labels }}"
+
+    - alert: SSV_ETH1_Down
+      expr: up{job="ssv_eth1_status"} == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "SSV ETH1 down on instance {{ $labels.instance }}"
+        description: "SSV ETH1 is not responding for more than 5 minutes.\n  LABELS = {{ $labels }}"
+
+  - name: Ronin_Node_Health
+    rules:
+    - alert: RoninHeadBlockStuck
+      expr: increase(chain_head_block[5m]) == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Ronin Head Block is Stuck"
+        description: |
+          The chain head block on {{ $labels.instance }} has not advanced for the last 5 minutes.
+          This could indicate the node is out of sync or facing consensus issues.
+    # Alert if no transactions are pending in the txpool for more than 5 minutes
+    - alert: NoPendingTransactions
+      expr: txpool_pending == 0
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Ronin No pending transactions in the transaction pool"
+        description: "Ronin The transaction pool has no pending transactions for more than 5 minutes."
+
+    # Alert if the txpool overflowed more than a threshold
+    - alert: TxPoolOverflow
+      expr: txpool_overflowed > 10
+      for: 1m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Ronin Transaction pool overflow"
+        description: "Ronin The transaction pool overflowed more than 10 times."
+
+    # Alert if RPC failures exceed a threshold
+ #   - alert: HighRPCFailures
+ #     expr: rpc_failure > 100
+ #     for: 5m
+ #     labels:
+ #       severity: critical
+ #     annotations:
+ #       summary: "Ronin High RPC failures"
+ #       description: "Ronin More than 100 RPC failures detected in the last 5 minutes."
+
+    # Alert if disk read/write bytes drop to zero (indicating potential disk issues)
+    - alert: DiskActivityStopped
+      expr: (system_disk_readbytes == 0 and system_disk_writebytes == 0)
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Ronin Disk activity stopped"
+        description: "Ronin No read/write activity detected on the disk for the last 5 minutes."
+
+    # Alert if there are too many invalid transactions in the txpool
+#    - alert: InvalidTransactionsInTxPool
+#      expr: txpool_invalid > 1000
+#      for: 5m
+#      labels:
+#        severity: warning
+#      annotations:
+#        summary: "Ronin Too many invalid transactions in the transaction pool"
+#        description: "Ronin The transaction pool contains more than 1000 invalid transactions."
+
+    # Alert if active peers drop below a critical threshold
+    - alert: LowActivePeers
+      expr: p2p_peers < 10
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Ronin Low active P2P peers"
+        description: "Ronin The number of active P2P peers dropped below 10."
+
+    # Alert if goroutines exceed a threshold
+    - alert: TooManyGoroutines
+      expr: system_cpu_goroutines > 1000
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Ronin Too many active goroutines"
+        description: "Ronin The number of goroutines exceeds 1000."
+
+
+  - name: Chromia_Node_Health
+    rules:
+    # Alert if block height does not increase for a specific blockchain
+    - alert: BlockHeightStalled
+      expr: rate(blockHeight_total[15m]) == 0
+      for: 10m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Block height stalled"
+        description: "The block height for blockchain {{ $labels.blockchainRID }} has not increased in the last 10 minutes."
+
+    # Alert if the number of revolts towards the node increases significantly
+    - alert: NodeRevoltIncrease
+      expr: rate(RevoltsOnNode_total[5m]) > 5
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Revolts on node increasing"
+        description: "The number of revolts on node {{ $labels.node_pubkey }} is increasing at a rate of {{ $value }}/5m."
+
+    # # Alert if fast syncs are started for a blockchain
+    # - alert: ValidatorFastSyncTriggered
+    #   expr: rate(validatorFastSyncSwitch_total[15m]) > 0
+    #   for: 5m
+    #   labels:
+    #     severity: warning
+    #   annotations:
+    #     summary: "Fast sync triggered"
+    #     description: "A fast sync was triggered for blockchain {{ $labels.blockchainRID }} on node {{ $labels.node_pubkey }}."
+
+  - name: blackbox.alerts
+    rules:
+    # --- Core availability ---
+    - alert: BlackboxTargetDown
+      expr: min_over_time(probe_success{job=~".*blackbox.*"}[5m]) == 0
+      for: 15m
+      labels:
+        severity: critical
+        service: blackbox
+      annotations:
+        summary: "Target down: {{ or $labels.target $labels.instance }}"
+        description: |
+          Module={{ $labels.module }}
+          Target={{ or $labels.target $labels.instance }}
+          Blackbox probe failing for 5+ minutes.
+
+    - alert: BlackboxExporterDown
+      expr: up{job=~".*blackbox.*"} == 0
+      for: 10m
+      labels:
+        severity: critical
+        service: blackbox
+      annotations:
+        summary: "Blackbox Exporter down ({{ $labels.instance }})"
+        description: "Prometheus cannot scrape the Blackbox Exporter."
+
+    # --- HTTP-specific (only fires for http_* modules) ---
+    - alert: BlackboxHTTPStatusNon2xx
+      expr: |
+        (probe_http_status_code{job=~".*blackbox.*"} < 200)
+        or
+        (probe_http_status_code{job=~".*blackbox.*"} >= 400)
+      for: 10m
+      labels:
+        severity: warning
+        service: blackbox
+      annotations:
+        summary: "Non-2xx HTTP status: {{ or $labels.target $labels.instance }}"
+        description: "HTTP {{ $value }} returned by {{ or $labels.target $labels.instance }} (module={{ $labels.module }})."
+
+    - alert: BlackboxSSLCertExpiringSoon
+      expr: (probe_ssl_earliest_cert_expiry{job=~".*blackbox.*"} - time()) / 86400 < 14
+      for: 0m
+      labels:
+        severity: warning
+        service: blackbox
+      annotations:
+        summary: "SSL cert expires in <14 days: {{ or $labels.target $labels.instance }}"
+        description: "Days left: {{ printf \"%.0f\" $value }}."
+
+    - alert: BlackboxSSLCertExpired
+      expr: probe_ssl_earliest_cert_expiry{job=~".*blackbox.*"} - time() <= 0
+      for: 0m
+      labels:
+        severity: critical
+        service: blackbox
+      annotations:
+        summary: "SSL cert expired: {{ or $labels.target $labels.instance }}"
+        description: "Certificate already expired."
+
+    # Optional HTTP phase hotspots (quiet thresholds; safe to keep)
+    - alert: BlackboxSlowDNS
+      expr: avg_over_time(probe_dns_lookup_time_seconds{job=~".*blackbox.*"}[10m]) > 0.5
+      for: 10m
+      labels:
+        severity: warning
+        service: blackbox
+      annotations:
+        summary: "Slow DNS: {{ or $labels.target $labels.instance }}"
+        description: "Avg DNS lookup > 0.5s over 10m (module={{ $labels.module }})."
+
+    - alert: BlackboxSlowTCPConnect
+      expr: avg_over_time(probe_tcp_connection_time_seconds{job=~".*blackbox.*"}[10m]) > 0.5
+      for: 10m
+      labels:
+        severity: warning
+        service: blackbox
+      annotations:
+        summary: "Slow TCP connect: {{ or $labels.target $labels.instance }}"
+        description: "Avg TCP connect > 0.5s over 10m (module={{ $labels.module }})."
+
+    - alert: BlackboxSlowTLSHandshake
+      expr: avg_over_time(probe_tls_handshake_time_seconds{job=~".*blackbox.*"}[10m]) > 1
+      for: 10m
+      labels:
+        severity: warning
+        service: blackbox
+      annotations:
+        summary: "Slow TLS handshake: {{ or $labels.target $labels.instance }}"
+        description: "Avg TLS handshake > 1s over 10m."
+
+    # --- ICMP (only fires for icmp module) ---
+    - alert: BlackboxICMPPacketLoss
+      expr: probe_icmp_loss{job=~".*blackbox.*"} > 0
+      for: 10m
+      labels:
+        severity: warning
+        service: blackbox
+      annotations:
+        summary: "ICMP packet loss: {{ or $labels.target $labels.instance }}"
+        description: "Loss detected over last 10m (value={{ $value }})."
+
+    - alert: BlackboxICMPRTTTooHigh
+      expr: avg_over_time(probe_icmp_rtt_seconds{job=~".*blackbox.*"}[10m]) > 0.2
+      for: 10m
+      labels:
+        severity: info
+        service: blackbox
+      annotations:
+        summary: "High ICMP RTT: {{ or $labels.target $labels.instance }}"
+        description: "Avg RTT > 200ms over 10m."
